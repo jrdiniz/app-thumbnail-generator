@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Anton&display=swap');
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+.thumb-container {
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    position: relative;
+    background: #000;
+    font-family: 'Anton', sans-serif;
+}
+
+.thumb-container .bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.thumb-container .overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,0) 38%, rgba(0,0,0,0.82) 80%, rgba(0,0,0,0.96) 100%);
+}
+
+.thumb-container .content {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    padding: 0 64px 70px 64px;
+    text-align: center;
+    color: #fff;
+}
+
+.thumb-container .eyebrow {
+    display: inline-block;
+    font-family: 'Anton', sans-serif;
+    font-size: 34px;
+    letter-spacing: 5px;
+    text-transform: uppercase;
+    color: {{ accent_color|default('#FAFF00') }};
+    text-shadow: 0 3px 18px rgba(0,0,0,0.9);
+    margin-bottom: 10px;
+}
+
+.thumb-container .title {
+    font-family: 'Anton', sans-serif;
+    font-size: 132px;
+    line-height: 0.9;
+    text-transform: uppercase;
+    letter-spacing: -1px;
+    text-shadow: 0 6px 30px rgba(0,0,0,0.95), 0 2px 6px rgba(0,0,0,0.95);
+}
+
+.thumb-container .subtitle {
+    margin-top: 16px;
+    font-family: 'Anton', sans-serif;
+    font-weight: 400;
+    font-size: 28px;
+    color: #cfcfcf;
+    letter-spacing: 2px;
+}
+
+.thumb-container .logo {
+    position: absolute;
+    top: 44px;
+    right: 56px;
+    max-height: 80px;
+    max-width: 200px;
+    object-fit: contain;
+}
+
+.thumb-container .accent-line {
+    width: 120px;
+    height: 8px;
+    background: {{ accent_color|default('#FAFF00') }};
+    margin: 20px auto 0;
+}
+</style>
+</head>
+<body>
+<div class="thumb-container">
+    <img class="bg" src="{{ image_url }}" alt="">
+    <div class="overlay"></div>
+    {% if logo_url %}<img class="logo" src="{{ logo_url }}" alt="">{% endif %}
+    <div class="content">
+        {% if eyebrow %}<div class="eyebrow">{{ eyebrow }}</div>{% endif %}
+        <div class="title">{{ title }}</div>
+        {% if subtitle %}<div class="subtitle">{{ subtitle }}</div>{% endif %}
+        <div class="accent-line"></div>
+    </div>
+</div>
+</body>
+</html>

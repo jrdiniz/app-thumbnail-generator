@@ -1,0 +1,178 @@
+<div class="row g-4">
+
+    <!-- Análise da IA -->
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex align-items-center gap-2">
+                <i class="bi bi-stars text-warning"></i>
+                <span class="fw-semibold text-light">An&aacute;lise da IA</span>
+                <span class="badge text-bg-warning ms-auto font-monospace">FRAME #{{ best_frame.index }}</span>
+            </div>
+            <div class="card-body">
+                <div class="ratio ratio-16x9 mb-3 bg-black mx-auto" style="max-width:720px">
+                    <img src="{{ best_frame.url }}" alt="Melhor frame" class="object-fit-cover">
+                </div>
+                <p class="text-body-secondary mb-2">{{ ai.justification }}</p>
+                <ul class="list-unstyled font-monospace small text-body-tertiary mb-0">
+                    <li><i class="bi bi-collection-play text-warning"></i> V&iacute;deo: <span class="text-light">{{ video_info.get('title', '') }}</span></li>
+                    <li><i class="bi bi-person text-warning"></i> Canal: <span class="text-light">{{ video_info.get('channel', '') }}</span></li>
+                    <li><i class="bi bi-clock text-warning"></i> Dura&ccedil;&atilde;o: <span class="text-light">{{ video_info.get('duration', 0)|int }}s</span> &middot; Frames extra&iacute;dos: <span class="text-light">{{ all_frames|length }}</span></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Formulário: seleção + customização -->
+    <div class="col-12">
+        <form id="render-form"
+              hx-post="/render"
+              hx-target="#result-area"
+              hx-swap="innerHTML"
+              hx-indicator="#render-loading"
+              hx-disabled-elt="#render-btn"
+              enctype="multipart/form-data">
+
+            <input type="hidden" name="job_id" value="{{ job_id }}">
+            <input type="hidden" name="video_id" value="{{ video_id }}">
+
+            <!-- Seleção de frame -->
+            <div class="card mb-4">
+                <div class="card-header d-flex align-items-center gap-2">
+                    <i class="bi bi-images text-warning"></i>
+                    <span class="fw-semibold text-light">Escolha o frame</span>
+                    <span class="ms-auto font-monospace small text-body-tertiary">clique para selecionar</span>
+                </div>
+                <div class="card-body">
+                    <div class="row row-cols-2 row-cols-md-3 row-cols-xl-5 g-3">
+                        {% for sf in suggested_frames %}
+                        <div class="col">
+                            <label class="d-block position-relative">
+                                <input type="radio" name="selected_frame" value="{{ sf.filename }}"
+                                       class="template-check btn-check visually-hidden"
+                                       {% if loop.first %}checked{% endif %}>
+                                <div class="template-card card h-100 p-2">
+                                    <div class="ratio ratio-16x9 mb-2 bg-black position-relative">
+                                        <img src="{{ sf.url }}" alt="Frame {{ sf.index }}" class="object-fit-cover">
+                                        {% if loop.first %}
+                                        <span class="badge text-bg-warning position-absolute top-0 start-0 m-1 font-monospace small">MELHOR IA</span>
+                                        {% endif %}
+                                    </div>
+                                    <div class="small fw-semibold text-light">Frame #{{ sf.index }}</div>
+                                    <div class="font-monospace text-body-tertiary small">
+                                        score: {{ sf.score|int }} &middot; {{ sf.reason[:40] }}
+                                    </div>
+                                </div>
+                            </label>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Customização -->
+            <div class="card mb-4">
+                <div class="card-header d-flex align-items-center gap-2">
+                    <i class="bi bi-sliders text-warning"></i>
+                    <span class="fw-semibold text-light">Customiza&ccedil;&atilde;o</span>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label font-monospace text-uppercase text-body-tertiary small" for="title">T&iacute;tulo</label>
+                        <input type="text" class="form-control" id="title" name="title" maxlength="80"
+                               value="{{ ai.suggested_title }}" placeholder="T&iacute;tulo da thumbnail">
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <label class="form-label font-monospace text-uppercase text-body-tertiary small" for="subtitle">Subt&iacute;tulo</label>
+                            <input type="text" class="form-control" id="subtitle" name="subtitle" maxlength="80" placeholder="Opcional">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label font-monospace text-uppercase text-body-tertiary small" for="eyebrow">Eyebrow</label>
+                            <input type="text" class="form-control" id="eyebrow" name="eyebrow" maxlength="20"
+                                   value="{{ ai.suggested_eyebrow }}" placeholder="Ex: TUTORIAL">
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mt-1">
+                        <div class="col-md-6">
+                            <label class="form-label font-monospace text-uppercase text-body-tertiary small" for="accent_color">Cor de destaque</label>
+                            <input type="text" class="form-control font-monospace" id="accent_color" name="accent_color"
+                                   value="{{ default_accent }}" maxlength="7" pattern="^#[0-9A-Fa-f]{6}$"
+                                   placeholder="#FAFF00" title="Cor de destaque (hex)">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label font-monospace text-uppercase text-body-tertiary small" for="logo">Logo do canal</label>
+                            <input type="file" class="form-control" id="logo" name="logo" accept="image/png,image/jpeg,image/webp">
+                        </div>
+                    </div>
+
+                    <h6 class="mt-4 mb-3 font-monospace text-uppercase small text-body-tertiary"><i class="bi bi-grid-3x3-gap text-warning"></i> Templates</h6>
+                    <div class="row row-cols-2 row-cols-md-4 g-3">
+                        {% for t in templates %}
+                        <div class="col">
+                            <label class="d-block position-relative">
+                                <input type="checkbox" name="template_ids" value="{{ t.id }}"
+                                       class="template-check btn-check visually-hidden" checked>
+                                <div class="template-card card h-100 p-2">
+                                    <div class="ratio ratio-16x9 mb-2 bg-black">
+                                        <div class="d-flex align-items-center justify-content-center text-body-tertiary">
+                                            <i class="bi bi-image fs-1"></i>
+                                        </div>
+                                    </div>
+                                    <div class="small fw-semibold text-light text-truncate">{{ t.name }}</div>
+                                    <div class="font-monospace text-body-tertiary small">{{ t.id }}</div>
+                                </div>
+                            </label>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="d-grid mt-4">
+                        <button type="submit" id="render-btn" class="btn btn-warning py-2 fw-bold">
+                            <i class="bi bi-magic me-1"></i> GERAR THUMBNAILS
+                        </button>
+                    </div>
+
+                    <div id="render-loading" class="htmx-indicator d-none text-center py-4">
+                        <div class="spinner-border text-warning mb-2" role="status"></div>
+                        <p class="font-monospace text-uppercase small text-body-tertiary mb-0">Renderizando thumbnails&hellip;</p>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div id="loading" class="htmx-indicator d-none"></div>
+
+    <!-- Todos os frames -->
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex align-items-center gap-2">
+                <i class="bi bi-collection text-warning"></i>
+                <span class="fw-semibold text-light">Todos os Frames Extra&iacute;dos ({{ all_frames|length }})</span>
+                <button class="btn btn-sm btn-outline-light ms-auto" type="button"
+                        data-bs-toggle="collapse" data-bs-target="#frames-collapse" aria-expanded="false"
+                        aria-controls="frames-collapse">
+                    <i class="bi bi-arrows-expand"></i> Ver/Ocultar
+                </button>
+            </div>
+            <div class="collapse" id="frames-collapse">
+                <div class="card-body">
+                    <div class="row row-cols-3 row-cols-md-6 g-2">
+                        {% for f in all_frames %}
+                        <div class="col">
+                            <div class="ratio ratio-16x9 bg-black rounded">
+                                <img src="{{ f.url }}" alt="Frame {{ loop.index0 }}" class="object-fit-cover" loading="lazy">
+                            </div>
+                            <div class="font-monospace text-center text-body-tertiary small">
+                                #{{ loop.index0 }}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

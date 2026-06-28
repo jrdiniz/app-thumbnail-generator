@@ -114,6 +114,13 @@ venv.bak/
 .spyderproject
 .spyproject
 
+# YouTube Thumbnail Generator
+tmp/
+output/
+.playwright/
+app/static/medias/
+app/static/frames/
+
 # Rope project settings
 .ropeproject
 

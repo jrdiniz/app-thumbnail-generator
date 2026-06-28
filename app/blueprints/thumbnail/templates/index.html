@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-12 col-lg-8 col-xl-7">
+
+        <div class="text-center mb-4">
+            <h1 class="display-6 fw-bold text-light mb-2">
+                <i class="bi bi-youtube text-warning me-2"></i>Gerador de Thumbnails para V&iacute;deos
+            </h1>
+            <p class="text-body-secondary font-monospace text-uppercase small">
+                Baixe &middot; Analise com IA &middot; Escolha o frame &middot; Gere thumbnails
+            </p>
+        </div>
+
+        <form id="thumb-form"
+              hx-post="/analyze"
+              hx-target="#result-area"
+              hx-swap="innerHTML"
+              hx-indicator="#loading"
+              hx-disabled-elt="#submit-btn">
+            <div class="card">
+                <div class="card-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label font-monospace text-uppercase text-body-tertiary small" for="youtube_url">
+                            URL do YouTube <span class="text-warning">*</span>
+                        </label>
+                        <div class="input-group input-group-lg">
+                            <span class="input-group-text"><i class="bi bi-youtube"></i></span>
+                            <input type="url" class="form-control form-control-lg" id="youtube_url"
+                                   name="youtube_url"
+                                   placeholder="https://www.youtube.com/watch?v=..."
+                                   required>
+                        </div>
+                    </div>
+
+                    <div class="d-grid">
+                        <button type="submit" id="submit-btn" class="btn btn-warning py-2 fw-bold">
+                            <i class="bi bi-stars me-1"></i> ANALISAR V&Iacute;DEO
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </form>
+
+        <div id="loading" class="htmx-indicator d-none text-center py-5">
+            <div class="spinner-border text-warning mb-3" role="status"></div>
+            <p class="font-monospace text-uppercase small text-body-tertiary mb-0">
+                Baixando v&iacute;deo, extraindo frames e analisando com IA&hellip;
+            </p>
+            <p class="small text-body-tertiary mt-1">Isso pode levar de 60 a 120 segundos.</p>
+        </div>
+
+        <div class="alert alert-secondary border border-secondary mt-3 mb-0 small font-monospace">
+            <i class="bi bi-info-circle text-warning"></i>
+            Requisitos: v&iacute;deos com <strong class="text-light">mais de 3 minutos</strong>
+            e formato <strong class="text-light">horizontal 16:9</strong>.
+        </div>
+
+        <div id="result-area" class="mt-4"></div>
+    </div>
+</div>
+{% endblock %}

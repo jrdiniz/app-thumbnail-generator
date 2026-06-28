@@ -13,6 +13,8 @@ RUN apt-get update && apt-get install -y \
     python3-pip \
     nodejs \
     npm \
+    ffmpeg \
+    ca-certificates \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
@@ -24,6 +26,9 @@ COPY requirements.txt .
 
 # Install the Python dependencies
 RUN pip install --no-cache-dir -r requirements.txt
+
+# Install Playwright Chromium browser (and system deps for headless rendering)
+RUN playwright install --with-deps chromium
 
 # Copy the rest of the application code into the container
 # Copy the rest of the application code into the container

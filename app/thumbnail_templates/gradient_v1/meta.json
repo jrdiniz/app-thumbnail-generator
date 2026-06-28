@@ -1,0 +1,7 @@
+{
+  "id": "gradient_v1",
+  "name": "Gradient — Vibrante",
+  "description": "Gradiente vibrante em cor de destaque sobre a imagem, com título amplo no terço inferior. Ideal para lifestyle, trailers e aberturas.",
+  "slots": ["image", "title", "eyebrow", "subtitle", "accent_color", "logo"],
+  "tags": ["gradient", "vibrant", "lifestyle", "trailer"]
+}

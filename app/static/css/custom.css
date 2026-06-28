@@ -1,0 +1,11 @@
+/* YouTube Thumbnail Generator — CSS mínimo.
+   Apenas funcionalidades que o Bootstrap 5.3 não cobre nativamente. */
+
+.template-check:checked + .template-card {
+    border-color: var(--bs-warning) !important;
+    box-shadow: 0 0 0 .125rem var(--bs-warning) inset;
+}
+
+.htmx-indicator.htmx-request {
+    display: block !important;
+}

@@ -1,0 +1,7 @@
+{
+  "id": "dark_bold_v1",
+  "name": "Dark Bold — Título à Esquerda",
+  "description": "Overlay escuro com título de impacto à esquerda. Ideal para conteúdo de tecnologia, games e tutoriais.",
+  "slots": ["image", "title", "eyebrow", "subtitle", "accent_color", "logo"],
+  "tags": ["dark", "bold", "tech", "games"]
+}

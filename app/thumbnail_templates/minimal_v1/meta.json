@@ -1,0 +1,7 @@
+{
+  "id": "minimal_v1",
+  "name": "Minimal — Split 60/40",
+  "description": "Layout dividido com fundo sólido à esquerda e imagem à direita. Visual limpo e editorial, ideal para reviews e tutoriais.",
+  "slots": ["image", "title", "eyebrow", "subtitle", "accent_color", "logo"],
+  "tags": ["minimal", "clean", "editorial", "review"]
+}

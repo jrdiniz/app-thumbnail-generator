@@ -1,181 +1,156 @@
-# AGENTS.md — Flask Boilerplate
+# AGENTS.md — YouTube Thumbnail Generator
 
 ## Stack
 
-| Componente | Tecnologia |
+| Component | Tech |
 |---|---|
-| Microframework | Flask (Python 3.12) |
-| Interface (UI) | Bootstrap 5, Bootstrap Icons |
-| Interatividade | HTMX (obrigatório em toda interface) |
-| Frontend deps | npm — `app/static/package.json` |
-| WSGI server | Gunicorn |
-| Containerização | Docker (Dockerfile + compose.yaml) |
-| Deploy | Ansible + ansible-vault (credenciais criptografadas) |
-| Configuração | python-dotenv + classes Python |
+| Framework | Flask 3.x (Python 3.12), factory pattern + dynamic Blueprint/Extension loading |
+| UI | Bootstrap 5.3 + Bootstrap Icons + HTMX 2.x |
+| Frontend deps | npm — `app/static/package.json` (bootstrap, bootstrap-icons, htmx.org) |
+| Video download | yt-dlp (subprocess) |
+| Frame extraction | ffmpeg (subprocess, timestamp-based) |
+| Thumbnail rendering | Playwright (sync API, Chromium headless, HTML → 1280×720 JPEG) |
+| AI analysis | OpenRouter API (vision model via `chat/completions`) |
+| WSGI | Gunicorn |
+| Config | `python-dotenv` + Python classes in `config.py` |
 
-## Regras mandatórias
+## Mandatory rules
 
-1. **Bootstrap 5 e Bootstrap Icons** — Todo componente de interface deve utilizar o framework Bootstrap 5 e Bootstrap Icons. Nunca usar CSS customizado se o Bootstrap já oferece o componente equivalente.
-2. **HTMX obrigatório** — Toda interatividade em interfaces (formulários, navegação parcial, atualizações dinâmicas) deve ser implementada com HTMX. Não utilizar JavaScript vanilla ou outros frameworks JS.
-3. **Sem Flask-WTF** — Formulários devem ser criados com HTML puro + HTMX, nunca com Flask-WTF.
-4. **npm local** — Todas as dependências JavaScript e extensões frontend devem ser instaladas localmente via npm no diretório `app/static/`. O controle de dependências está em `app/static/package.json`.
-5. **Deploy com Ansible + ansible-vault** — O deploy da aplicação utiliza Ansible (`deploy.yml`) e credenciais são gerenciadas com `ansible-vault`.
+1. **Bootstrap 5.3 + Bootstrap Icons** — every UI element uses native Bootstrap classes (`card`, `btn-warning`, `text-warning`, `font-monospace`, `bg-body`, `form-control`). No custom CSS unless Bootstrap lacks the component entirely. The only custom CSS lives in `app/static/css/custom.css` (~11 lines): `template-check:checked + .template-card` (selectable-card highlight) and `htmx-indicator.htmx-request` spinner.
+2. **HTMX for all interactivity** — forms, partial loads, filters, everything. No vanilla JS. The one exception was an `onclick` form.reset() replaced with `<a href="/">`.
+3. **No Flask-WTF** — pure HTML forms + HTMX attributes + manual validation in views.
+4. **npm local** — all JS deps installed via `npm install` inside `app/static/`. Referenced in templates via `url_for('static', filename='node_modules/...')`.
+5. **Bootstrap dark theme** — `<html data-bs-theme="dark">` and `<body class="bg-body text-body-secondary">`. No custom background colors in CSS. Accent color is `text-warning` / `btn-warning` (Bootstrap native `#ffc107`).
 
-## Setup rápido
+## Setup
 
 ```bash
-# 1. Clone
-git clone git@github.com:jrdiniz/flask-boilerplate.git .
-# 2. Virtualenv (Python 3.12)
-python3.12 -m venv env
-source env/bin/activate
-# 3. Dependências Python
+python3.12 -m venv env && source env/bin/activate
 pip install -r requirements.txt
-# 4. Dependências frontend
+playwright install chromium            # Chromium for Playwright rendering
 cd app/static && npm install && cd ../..
-# 5. Configurar .env (ver seção Variáveis de Ambiente)
-# 6. Executar
+cp .env.example .env                   # edit OPENROUTER_API_KEY
 flask run
 ```
 
-## Variáveis de ambiente (.env)
+Required system binaries: `ffmpeg`, `node` (for npm).
 
-| Variável | Descrição | Valores |
-|---|---|---|
-| `FLASK_APP` | Pacote da aplicação | `app` |
-| `FLASK_DEBUG` | Modo debug | `True` ou `False` |
-| `FLASK_CONFIG_FILE` | Classe de configuração | `config.DevelopmentConfig` ou `config.ProductionConfig` |
-| `SECRET_KEY` | Chave secreta do Flask | String aleatória |
+## Environment (.env)
 
-Exemplo desenvolvimento:
+| Variable | Purpose |
+|---|---|
+| `FLASK_APP=app` | Package name |
+| `FLASK_CONFIG_FILE=config.DevelopmentConfig` | Config class |
+| `SECRET_KEY` | Flask secret |
+| `OPENROUTER_API_KEY` | OpenRouter API key |
+| `OPENROUTER_MODEL` | Vision model ID — **check current models via `/api/v1/models`** (IDs are ephemeral; the default `google/gemini-2.5-flash` may go stale) |
+| `FRAME_INTERVAL=30` | Target seconds between extracted frames |
+| `MAX_FRAMES=20` | Hard cap on frames sent to AI |
+
+## Architecture
+
+### Dynamic loading
+`app/__init__.py:create_app()` uses `importlib.import_module()` to load extensions and blueprints listed in `config.py` under `EXTENSIONS` and `BLUEPRINTS` lists. Do not manually import blueprints in the factory.
+
+### Blueprint contract
+Each blueprint directory must expose `bp` (a `Blueprint` object) in its `__init__.py`:
+```python
+bp = Blueprint("name", __name__, template_folder="templates")
+view_func.methods = ["GET"]
+bp.add_url_rule("/route", view_func=view_func)
 ```
-FLASK_APP=app
-FLASK_DEBUG=True
-FLASK_CONFIG_FILE=config.DevelopmentConfig
-SECRET_KEY=<chave-secreta>
-```
+Register in `config.py` → `BLUEPRINTS = ["app.blueprints.thumbnail"]`.
 
-## Arquitetura
+### Extension contract
+Each extension module must expose `init_app(app)`. Register in `config.py` → `EXTENSIONS`.
 
-### Factory Pattern com carregamento dinâmico
-
-A aplicação utiliza o padrão factory (`app/__init__.py:create_app()`). Blueprints e extensões são carregados dinamicamente a partir das listas em `config.py`, usando `importlib.import_module()`.
-
+### Key directories
 ```
 app/
-├── __init__.py              # create_app() — factory
-├── extensions/              # Extensões Flask (carregadas dinamicamente)
-│   └── configurations.py    # init_app(app) — dotenv + config class
-├── blueprints/              # Blueprints (carregados dinamicamente)
-│   ├── webui/               # Blueprint de interface web
-│   │   ├── AGENTS.md        # Documentação do blueprint
-│   │   ├── __init__.py      # Objeto `bp` (Blueprint)
-│   │   ├── webui.py         # View functions
-│   │   └── templates/       # Templates do blueprint
-│   └── models.py            # Placeholder para modelos SQLAlchemy
-├── static/
-│   ├── package.json         # Dependências npm
-│   └── node_modules/        # Pacotes instalados (gitignored)
-└── templates/
-    └── base.html            # Template base (Bootstrap 5 + HTMX)
+├── blueprints/thumbnail/   # Main blueprint (all routes)
+│   ├── thumbnail.py        # View functions (index, analyze, render_job, download, frames)
+│   └── templates/          # index.html + partials/ (picker, result, error)
+├── services/               # Domain logic, no Flask dependency (except renderer uses current_app)
+│   ├── downloader.py       # yt-dlp: get_video_info + download_video
+│   ├── extractor.py        # ffmpeg: extract_frames (timestamp-based, min 6 frames)
+│   ├── ai.py               # OpenRouter: analyze_frames (base64 image input)
+│   └── renderer.py         # Playwright: render_thumbnail + render_all_templates
+├── thumbnail_templates/    # Jinja2 HTML templates rendered by Playwright at 1280×720
+│   └── <id>/               # Each folder: meta.json + template.html
+├── static/                 # npm deps + custom.css + medias/ + frames/ (cached, gitignored)
+└── templates/base.html     # Global base template (Bootstrap + HTMX)
+config.py                   # Config classes (BLUEPRINTS, EXTENSIONS, all settings)
 ```
 
-### Contrato de Blueprint
+## File storage (crucial for Playwright)
 
-Todo blueprint deve expor um objeto `bp` do tipo `Blueprint` em seu `__init__.py`:
+Playwright loads the thumbnail HTML via `file://`, so all image URLs inside templates **must be absolute HTTP URLs**. Relative paths like `/static/frames/...` break because `file://` has no host base.
 
+- **Videos**: cached permanently at `app/static/medias/<video_id>.mp4` (served by Flask static)
+- **Frames**: cached permanently at `app/static/frames/<video_id>/` (served by Flask static)
+- **Logos**: temporary per-job at `tmp/<job_id>/logo.*` (served by `/frames/<job_id>/<filename>` route)
+- **Thumbnail outputs**: `output/<job_id>/` (served by `/download/<job_id>/<template_id>`)
+
+Build absolute URLs using `request.host_url.rstrip('/')`:
 ```python
-# app/blueprints/novo_modulo/__init__.py
-from flask import Blueprint
-from .views import minha_view
-
-bp = Blueprint("novo_modulo", __name__, template_folder="templates")
-minha_view.methods = ["GET"]
-bp.add_url_rule("/rota", view_func=minha_view)
+base_url = request.host_url.rstrip('/')  # -> http://localhost:5000
+image_url = f"{base_url}/static/frames/{video_id}/{filename}"
+logo_url = f"{base_url}/frames/{job_id}/logo.png"
 ```
 
-Registre o blueprint em `config.py`:
-```python
-BLUEPRINTS = [
-    "app.blueprints.webui",
-    "app.blueprints.novo_modulo",
-]
-```
+Both `.gitignore` entries: `app/static/medias/`, `app/static/frames/`, `tmp/`, `output/`.
 
-### Contrato de Extensão
+## Frame extraction (extractor.py)
 
-Toda extensão deve expor uma função `init_app(app)`:
+Timestamp-based (`ffmpeg -ss <t> -i <video> -frames:v 1`), not `fps=1/interval`. This guarantees exactly N frames even for short videos.
 
-```python
-# app/extensions/minha_extensao.py
-def init_app(app):
-    # Inicializar extensão
-    pass
-```
+`target_count = max(6, min(MAX_FRAMES, math.ceil(duration / FRAME_INTERVAL)))` — minimum 6 frames always.
 
-Registre a extensão em `config.py`:
-```python
-EXTENSIONS = [
-    "app.extensions.minha_extensao",
-]
-```
+Timestamps: `(i + 0.5) * duration / target_count` for each frame (centered in each slot, avoids intro/outro black frames).
 
-## Frontend
+## AI prompt gotchas (ai.py)
 
-### Dependências
+- The ANALYSIS_PROMPT uses `<<N>>` and `<<TITLE>>` tokens replaced via `.replace()`. **Never use `.format()`** — the prompt contains JSON examples with literal `{` `}` braces that cause `KeyError`.
+- OpenRouter model IDs change over time. Check available vision models: `GET https://openrouter.ai/api/v1/models`, filter by `architecture.input_modalities` containing `"image"`.
+- `analyze_frames` returns `suggested_frames` (top 5 ranked by score) plus `best_frame_*`. Fallback builds top 5 chronologically if ranking is absent.
+- Images are sent as base64 data URLs to OpenRouter.
 
-O arquivo `app/static/package.json` gerencia as dependências frontend. Pacotes atuais:
-- **bootstrap** `^5.3.8`
-- **bootstrap-icons** `^1.13.1`
-- **htmx.org** `^2.0.10`
+## Thumbnail templates (app/thumbnail_templates/)
 
-O template base (`app/templates/base.html`) já inclui Bootstrap CSS/JS, Bootstrap Icons e HTMX a partir do `node_modules` local.
+Each folder contains:
+- `meta.json`: `{ "id", "name", "description", "slots": [...], "tags": [...] }`
+- `template.html`: Jinja2 with variables `{{ image_url }}`, `{{ title }}`, `{{ subtitle }}`, `{{ eyebrow }}`, `{{ accent_color }}`, `{{ logo_url }}`. CSS inline or `<style>`. Google Fonts via `@import`. Container: `.thumb-container` with `width:1280px; height:720px; overflow:hidden; position:relative`.
 
-Para adicionar uma nova biblioteca:
+Playwright renders them at 1280×720 viewport, clips exactly, saves as JPEG.
+
+## Route flow
+
+| Method | Path | View | Purpose |
+|---|---|---|---|
+| `GET` | `/` | `index()` | Slim form: URL input → POST `/analyze` |
+| `POST` | `/analyze` | `analyze()` | Validate (>180s, 16:9), download (cached), extract frames, AI analysis → returns `picker.html` (frame selection + customization) |
+| `POST` | `/render` | `render_job()` | Render selected frame + customization → Playwright → `result.html` |
+| `GET` | `/download/<job_id>/<template_id>` | `download()` | Serve generated JPG |
+| `GET` | `/frames/<job_id>/<filename>` | `frames()` | Serve per-job temp files (logos) from `tmp/<job_id>/` |
+
+Errors return `partials/error.html` (400 for validation, 404 for missing, 500 for runtime). The view catches exceptions and logs with `current_app.logger.exception()` — traceback appended to the partial when `app.debug` is true.
+
+## Video validation (downloader.py)
+
+- Duration strictly > 180 seconds. Error: `"Vídeo muito curto. Apenas vídeos com mais de 3 minutos são suportados."`
+- Aspect ratio must be 16:9 horizontal. Tolerance: `abs(aspect - 16/9) < 0.05`. Uses `aspect_ratio` from yt-dlp JSON (fallback `width / height`).
+- `download_video()` in `app/blueprints/thumbnail/thumbnail.py:analyze` stores the cache for frame extraction (timestamp-based, min 6 frames).
+
+## Dev server & verification
+
 ```bash
-cd app/static && npm install <pacote> && cd ../..
+flask run                        # dev server (port 5000)
+# Verification without starting server:
+python -c "from app import create_app; app = create_app(); client = app.test_client(); print(client.get('/').status_code)"
 ```
 
-### Convenções de template
+No `run.py` — entry point is `wsgi.py` (Gunicorn) or `flask run` (dev). Black is the formatter but may break due to `pathspec` / `typing_extensions` version conflicts in the venv.
 
-- Todos os templates herdam de `base.html` (`{% extends "base.html" %}`)
-- Componentes de UI devem usar classes Bootstrap 5
-- Ícones devem usar Bootstrap Icons (`<i class="bi bi-..."></i>`)
-- Interatividade deve usar atributos HTMX (`hx-get`, `hx-post`, `hx-target`, etc.)
+## Docker
 
-## Deploy
-
-### Docker (desenvolvimento)
-```bash
-docker compose up --build
-```
-
-### Ansible (produção)
-```bash
-ansible-playbook -i hosts deploy.yml --ask-vault-pass
-```
-
-Credenciais de produção (SECRET_KEY, senhas de banco, chaves de API) devem ser armazenadas criptografadas com `ansible-vault`:
-```bash
-ansible-vault encrypt_string --name 'secret_key' '<valor>'
-```
-
-## Comandos comuns
-
-| Comando | Descrição |
-|---|---|
-| `flask run` | Executa servidor de desenvolvimento |
-| `flask run --debug` | Executa com hot reload |
-| `npm install` | Instala dependências frontend (em `app/static/`) |
-| `npx npm-check-updates -u` | Atualiza versões no `package.json` |
-| `black .` | Formata código Python |
-| `docker compose up --build` | Build e executa container Docker |
-| `ansible-playbook -i hosts deploy.yml --ask-vault-pass` | Deploy em produção |
-
-## Convenções de código
-
-- **Formatter**: Black (configurado no VS Code — `.vscode/settings.json`)
-- **Python**: Seguir PEP 8, sem comentários desnecessários
-- **Templates**: Herdar de `base.html`, usar Bootstrap 5 + HTMX
-- **Organização**: Um blueprint por diretório em `app/blueprints/`
-- **Views**: Funções de rota em `<blueprint>/<blueprint>.py`, registro de URL rules em `<blueprint>/__init__.py`
+`docker compose up --build` — exposes port 8000 → 5000. Dockerfile installs ffmpeg and runs `playwright install --with-deps chromium` before switching to non-root user.

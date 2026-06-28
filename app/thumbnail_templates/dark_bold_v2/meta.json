@@ -1,0 +1,7 @@
+{
+  "id": "dark_bold_v2",
+  "name": "Dark Bold — Título Centralizado",
+  "description": "Overlay gradiente escuro na metade inferior com título centralizado de máximo impacto. Ideal para vlogs, reações e conteúdo emocional.",
+  "slots": ["image", "title", "eyebrow", "subtitle", "accent_color", "logo"],
+  "tags": ["dark", "bold", "central", "vlogs"]
+}
